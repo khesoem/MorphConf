@@ -113,6 +113,18 @@ _TOKEN_PROBABILITY_METRICS = {
     'average_token_probability',
     'average_token_probability_geometric',
     'generated_sequence_probability',
+    'average_average_token_probability',
+    'average_average_token_probability_geometric',
+    'average_average_token_probability_codebert_score_weighted',
+    'average_average_token_probability_codebleu_weighted',
+    'average_average_token_probability_unixcoder_weighted',
+    'average_average_token_probability_geometric_codebert_score_weighted',
+    'average_average_token_probability_geometric_codebleu_weighted',
+    'average_average_token_probability_geometric_unixcoder_weighted',
+    'average_generated_sequence_probability',
+    'average_generated_sequence_probability_codebert_score_weighted',
+    'average_generated_sequence_probability_codebleu_weighted',
+    'average_generated_sequence_probability_unixcoder_weighted',
 }
 
 
@@ -208,6 +220,8 @@ def _scheduled_reports(
             platt_keys.add(key)
 
     for key, name in _CONFIDENCE_METRICS:
+        if ignore_token_probability_metrics and key in _TOKEN_PROBABILITY_METRICS:
+            continue
         add(key, name)
     for key, name in _BASELINE_METRICS:
         if ignore_token_probability_metrics and key in _TOKEN_PROBABILITY_METRICS:
@@ -251,12 +265,12 @@ def _report_headers(output_file: str | None) -> set[str]:
 
 # (confidence dict key, report display name)
 _CONFIDENCE_METRICS = [
-    # ('spuq_codebert_score', 'SPUQ CodeBERT Score'),
-    # ('spuq_codebert_score_reverse', 'SPUQ CodeBERT Score Reverse'),
-    # ('spuq_codebleu', 'SPUQ CodeBLEU'),
-    # ('spuq_codebleu_reverse', 'SPUQ CodeBLEU Reverse'),
-    # ('spuq_unixcoder', 'SPUQ Unixcoder'),
-    # ('spuq_unixcoder_reverse', 'SPUQ Unixcoder Reverse'),
+    ('spuq_codebert_score', 'SPUQ CodeBERT Score'),
+    ('spuq_codebert_score_reverse', 'SPUQ CodeBERT Score Reverse'),
+    ('spuq_codebleu', 'SPUQ CodeBLEU'),
+    ('spuq_codebleu_reverse', 'SPUQ CodeBLEU Reverse'),
+    ('spuq_unixcoder', 'SPUQ Unixcoder'),
+    ('spuq_unixcoder_reverse', 'SPUQ Unixcoder Reverse'),
     ('generated_test_output_consistency_score', 'Generated Test Output Consistency Score'),
     ('orginal_test_-4_output_consistency_score', 'Original Test -4 Output Consistency Score'),
     ('orginal_test_-3_output_consistency_score', 'Original Test -3 Output Consistency Score'),
@@ -276,22 +290,22 @@ _CONFIDENCE_METRICS = [
     ('orginal_test_6_correct_output_score', 'Original Test 6 Correct Output Score'),
     ('orginal_test_9_correct_output_score', 'Original Test 9 Correct Output Score'),
     ('orginal_test_12_correct_output_score', 'Original Test 12 Correct Output Score'),
-    # ('average_verbalized_confidence', 'Average Verbalized'),
-    # ('average_verbalized_confidence_codebert_score_weighted', 'Average Verbalized CodeBERT Score'),
-    # ('average_verbalized_confidence_codebleu_weighted', 'Average Verbalized CodeBLEU'),
-    # ('average_verbalized_confidence_unixcoder_weighted', 'Average Verbalized Unixcoder'),
-    # ('average_average_token_probability', 'Average of Average Token Probability'),
-    # ('average_average_token_probability_codebert_score_weighted', 'Average of Average Token Probability CodeBERT Score'),
-    # ('average_average_token_probability_codebleu_weighted', 'Average of Average Token Probability CodeBLEU'),
-    # ('average_average_token_probability_unixcoder_weighted', 'Average of Average Token Probability Unixcoder'),
-    # ('average_average_token_probability_geometric', 'Average of Average Token Probability Geometric'),
-    # ('average_average_token_probability_geometric_codebert_score_weighted', 'Average of Average Token Probability Geometric CodeBERT Score'),
-    # ('average_average_token_probability_geometric_codebleu_weighted', 'Average of Average Token Probability Geometric CodeBLEU'),
-    # ('average_average_token_probability_geometric_unixcoder_weighted', 'Average of Average Token Probability Geometric Unixcoder'),
-    # ('average_generated_sequence_probability', 'Average Generated Sequence Probability'),
-    # ('average_generated_sequence_probability_codebert_score_weighted', 'Average Generated Sequence Probability CodeBERT Score'),
-    # ('average_generated_sequence_probability_codebleu_weighted', 'Average Generated Sequence Probability CodeBLEU'),
-    # ('average_generated_sequence_probability_unixcoder_weighted', 'Average Generated Sequence Probability Unixcoder'),
+    ('average_verbalized_confidence', 'Average Verbalized'),
+    ('average_verbalized_confidence_codebert_score_weighted', 'Average Verbalized CodeBERT Score'),
+    ('average_verbalized_confidence_codebleu_weighted', 'Average Verbalized CodeBLEU'),
+    ('average_verbalized_confidence_unixcoder_weighted', 'Average Verbalized Unixcoder'),
+    ('average_average_token_probability', 'Average of Average Token Probability'),
+    ('average_average_token_probability_codebert_score_weighted', 'Average of Average Token Probability CodeBERT Score'),
+    ('average_average_token_probability_codebleu_weighted', 'Average of Average Token Probability CodeBLEU'),
+    ('average_average_token_probability_unixcoder_weighted', 'Average of Average Token Probability Unixcoder'),
+    ('average_average_token_probability_geometric', 'Average of Average Token Probability Geometric'),
+    ('average_average_token_probability_geometric_codebert_score_weighted', 'Average of Average Token Probability Geometric CodeBERT Score'),
+    ('average_average_token_probability_geometric_codebleu_weighted', 'Average of Average Token Probability Geometric CodeBLEU'),
+    ('average_average_token_probability_geometric_unixcoder_weighted', 'Average of Average Token Probability Geometric Unixcoder'),
+    ('average_generated_sequence_probability', 'Average Generated Sequence Probability'),
+    ('average_generated_sequence_probability_codebert_score_weighted', 'Average Generated Sequence Probability CodeBERT Score'),
+    ('average_generated_sequence_probability_codebleu_weighted', 'Average Generated Sequence Probability CodeBLEU'),
+    ('average_generated_sequence_probability_unixcoder_weighted', 'Average Generated Sequence Probability Unixcoder'),
 ]
 
 
@@ -321,7 +335,7 @@ def run_confidence_analysis(execution_results_paths: list[str], translation_inde
                 program = submission['repair'] if use_repair else submission['translation'][translation_index]
                 conf = program['confidence']
                 for key in score_keys:
-                    scores[key].append(conf[key])
+                    scores[key].append(min(max(conf[key], 0), 1))
 
                 # It is correct if for all items in exec_result['data']['exec_outcome'] are 'PASSED'
                 correctness = 1 if all(item['exec_outcome'] == 'PASSED' for item in program['exec_result']['data']) else 0

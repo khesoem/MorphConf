@@ -41,3 +41,6 @@ data_bak/
 
 *.log
 *.err
+
+CLAUDE.local.md
+.claude/

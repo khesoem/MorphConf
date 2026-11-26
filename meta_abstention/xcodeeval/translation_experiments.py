@@ -77,9 +77,9 @@ def _run_code_translation_for_perturbations() -> None:
 
 def _run_analysis() -> None:
     for n_perturbations in range(1, 6):
-        for model in ['qwen3-coder-next', 'llama-3.1-8b-instruct', 'gpt-4.1-nano', 'deepseek-v4-flash']:
-            if model != 'gpt-4.1-nano':
-                continue
+        for model in ['qwen3-coder-next', 'gpt-4.1-nano', 'deepseek-v4-flash']:
+            # if model != 'gpt-4.1-nano':
+            #     continue
 
             perturbations_dir = f'data/code_translation/xcodeeval/{model}/translations/{n_perturbations}-perturbations'
             if not os.path.exists(perturbations_dir):
@@ -109,9 +109,9 @@ def _run_analysis() -> None:
             run_confidence_analysis_for_batch(perturbations_dir, output_file=f'{analysis_dir}/overall_results.txt')
 
 def _run_analysis_for_perturbations() -> None:
-    for n_perturbations in range(5, 6):
+    for n_perturbations in range(1, 6):
         for model in ['qwen3-coder-next', 'gpt-4.1-nano', 'deepseek-v4-flash']:
-            # if model != 'deepseek-v4-flash':
+            # if model != 'gpt-4.1-nano':
             #     continue
 
             perturbations_dir = f'data/code_translation/xcodeeval/{model}/translations/{n_perturbations}-perturbations'
@@ -127,11 +127,12 @@ def _run_analysis_for_perturbations() -> None:
                         continue
 
                     compute_confidence(
-                        f'data/code_translation/xcodeeval/{model}/similarities/{s_lang}-to-{t_lang}-similarities.json',
+                        f'data/code_translation/xcodeeval/{model}/similarities/{s_lang}-perturbations-to-{t_lang}-similarities.json',
                         f'data/code_translation/xcodeeval/{model}/generated_tests/{s_lang}-to-{t_lang}-llm-made-alternative-exec-results.json', 
                         f'data/code_translation/xcodeeval/{model}/translations/6-perturbations/{s_lang}-perturbations-to-{t_lang}.json', 
                         f'{perturbations_dir}/{s_lang}-perturbations-to-{t_lang}.json',
-                        n_perturbations=n_perturbations)
+                        n_perturbations=n_perturbations,
+                        ignore_token_probability_metrics=model == 'gpt-4.1-nano')
 
 
             for s_lang in conf.translation['langs'].keys():

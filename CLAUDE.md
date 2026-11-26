@@ -1,46 +1,53 @@
 # CLAUDE.md
+ 
+This project holds the code, experiments and paper for a research project on
+**LLM task abstention in software engineering**. The paper is being prepared for
+submission to **ACM TOSEM (Transactions on Software Engineering and Methodology)**.
+ 
+Read this file at the start of every session. When something here conflicts with
+a request, ask before going ahead.
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+## 1. The research in one paragraph
+ 
+LLMs used for SE tasks often return wrong output with no warning. We study
+**task abstention**: the model declines to answer (or flags its answer) when its
+confidence is low. Our confidence metric is **execution-based consistency under
+prompt perturbation**. We perturb the input prompt, collect the model's response
+to each variant, execute the responses, and measure how consistent their
+execution behaviour is. High agreement means high confidence. We show this metric
+gives better confidence estimates than token-probability, sequence-probability,
+verbalized-confidence and SPUQ baselines, including their Platt-scaled versions.
 
-## Environment
+## 2. Contributions (keep the paper aligned with these)
+ 
+1. An execution-based, perturbation-driven consistency metric used as a confidence
+   score for abstention in SE tasks.
+2. An empirical comparison against baselines on calibration and discrimination
+   metrics, on code translation (main study) and code repair (smaller study).
+3. An analysis of design choices:
+   - developer-written vs LLM-generated prompt perturbations;
+   - dataset-provided test inputs vs LLM-generated test inputs for computing
+     execution consistency.
+4. A selective-prediction analysis using risk–coverage curves and AURC.
 
-The project uses Poetry with a local `.venv` (configured in `poetry.toml`). Python 3.13+ required.
+## 3. Experimental setup
+
+Poetry with a local `.venv` (`poetry.toml`). Python 3.13+.
 
 ```bash
-poetry install          # install dependencies
-poetry run meta-abstention  # run the CLI entry point
-poetry run pytest       # run tests
+poetry install
+poetry run meta-abstention   # translation experiments
+poetry run pytest
 ```
 
-Activate the venv directly with `source .venv/bin/activate` if preferred.
+`source .venv/bin/activate` also works.
 
-**Required environment variable**: `OPENROUTER_API_KEY` — read at import time in `config.py`. The process will crash without it.
+**Env vars** (read at import in `config.py`; missing either crashes the process): `OPENROUTER_API_KEY_ABSTENTION`, `XCODEEVAL_PATH`.
 
-## Architecture
+**Tasks.** Code translation (main study) and code repair (smaller study) on xCodeEval, languages Python 3, Java 8, and GNU C++11. Code generation is not part of this project.
 
-All LLM calls go through **OpenRouter's OpenAI-compatible API** (`https://openrouter.ai/api/v1`), regardless of which underlying model is used (GPT, Gemini, DeepSeek, etc.).
+**Pipeline** (`meta_abstention/xcodeeval/`). Perturb each prompt (5 LLM-generated variants), translate or repair each variant, execute the outputs, and take execution agreement as the confidence score. The same runs also record verbalized confidence, token probability, sequence probability, and SPUQ (CodeBLEU, CodeBERTScore, UniXcoder). Consistency is measured on dataset tests and on LLM-generated tests. Execution goes through a local service at `http://localhost:5003/api/execute_code`. Analysis (calibration, discrimination, risk–coverage, AURC) is in `confidence_measurement.py` and `confidence_analysis.py`.
 
-### LLM layer (`meta_abstention/llm/`)
+**Models and LLM calls.** All calls go through OpenRouter (`https://openrouter.ai/api/v1`) via `meta_abstention/llm/` (`LLMAdapter` in `llm_adapter.py`). Translation models: `qwen/qwen3-coder-next`, `openai/gpt-4.1-nano`, `deepseek/deepseek-v4-flash`. Repair uses `qwen/qwen3-coder-next`. Defaults live in `meta_abstention/config.py`. Invocations are cached in `cache/llm_invocations/` as `{prompt_hash}-{index}.json`.
 
-- **`invocation.py`** — three core data classes: `Prompt` (messages + temp + sample_size + model), `Response` (list of `Sample`s), and `Invocation` (prompt + response + timestamp). `Prompt.hash()` uses MD5 over the full JSON serialization to produce the cache key.
-- **`llm_adapter.py`** — `LLMAdapter` base class. Owns the `OpenAI` client, and implements cache read/write logic. Cache files live in `cache/llm_invocations/` and are named `{prompt_hash}-{index}.json`.
-- **`openai.py`, `gemini.py`, `deepseek_qwen.py`** — thin concrete subclasses, each hardcoding a model string and implementing `get_response(prompt) -> Response`. Adding a new model means subclassing `LLMAdapter` and implementing `get_response`.
-
-### Caching
-
-`LLMAdapter` has two independent flags: `read_from_cache` and `save_to_cache`. Multiple samples for the same prompt hash are stored as separate files (`hash-0.json`, `hash-1.json`, …). Reading only returns the first match.
-
-### Config (`meta_abstention/config.py`)
-
-Single `llm` dict with defaults: temperature 0, sample size 1, 0 improvement iterations, default model `openai/gpt-4.1-nano`. Modify here to change global defaults.
-
-### Data layer (`meta_abstention/data/data_manipulation.py`)
-
-Loads the `evalplus/humanevalplus` HuggingFace dataset, uses the configured LLM to generate N paraphrased variants of each task's `prompt` field (description only — function signature and doctests are left intact), and writes the result to `data/humanevalplus_modified.json`.
-
-Output schema per task:
-```json
-{ "task_id": "HumanEval/0", "original_prompt": "...", "modified_prompts": ["variant1", ...] }
-```
-
-`n-variants-per-task` is controlled by `config.data`. Run the step via `poetry run meta-abstention` or directly with `python -m meta_abstention.data.data_manipulation`.
+**Entry points.** `poetry run meta-abstention` calls `run_translation_experiments()` (`translation_experiments.py`). Repair is `run_apr_experiments()` (`repair_experiments.py`), currently commented out in `main.py`. Outputs: `data/code_translation/xcodeeval/` and `data/apr/xcodeeval/`.

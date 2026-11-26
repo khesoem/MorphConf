@@ -11,8 +11,8 @@ from meta_abstention.xcodeeval.repair_experiments import run_apr_experiments as 
 #                     level=logging.INFO)
 
 def main() -> None:
-    # run_translation_experiments()
-    run_apr_experiments()
+    run_translation_experiments()
+    # run_apr_experiments()
 
 if __name__ == "__main__":
     main()

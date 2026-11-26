@@ -49,6 +49,14 @@ _AGGREGATED_CONFIDENCE_FIELDS = [
     ('average_generated_sequence_probability', 'generated_sequence_probability'),
 ]
 
+# Source keys some translations do not store, notably gpt-4.1-nano. Callers
+# can skip the aggregated fields that read them.
+_TOKEN_PROBABILITY_CONFIDENCE_KEYS = {
+    'average_token_probability',
+    'average_token_probability_geometric',
+    'generated_sequence_probability',
+}
+
 _WEIGHTED_METRIC_SUFFIXES = [
     ('codebleu', 'codebleu'),
     ('codebert_score', 'codebertscore'),
@@ -174,6 +182,8 @@ def _spuq_score(similarities: dict, code_uid: str, filtered_submissions: list,
     if include_self:
         total_source += 1
         total_translation += 1
+    if total_source == 0:
+        return 1
     return total_translation / total_source
 
 
@@ -192,7 +202,7 @@ def _confidence_weighted_average(similarities: dict, submission: dict,
     return weighted / total_source
 
 
-def _add_similarity_based_confidence(similarities: dict, submission: dict, filtered_submissions: list, translation_index: int):
+def _add_similarity_based_confidence(similarities: dict, submission: dict, filtered_submissions: list, translation_index: int, ignore_token_probability_metrics: bool = False):
     confidence = submission['translation'][translation_index]['confidence']
     code_uid = submission['code_uid']
 
@@ -201,8 +211,16 @@ def _add_similarity_based_confidence(similarities: dict, submission: dict, filte
             similarities, code_uid, filtered_submissions, metric, reverse, include_self
         )
 
+    aggregated_fields = _AGGREGATED_CONFIDENCE_FIELDS
+    if ignore_token_probability_metrics:
+        aggregated_fields = [
+            (out_prefix, confidence_key)
+            for out_prefix, confidence_key in _AGGREGATED_CONFIDENCE_FIELDS
+            if confidence_key not in _TOKEN_PROBABILITY_CONFIDENCE_KEYS
+        ]
+
     n = len(filtered_submissions) + 1
-    for out_prefix, confidence_key in _AGGREGATED_CONFIDENCE_FIELDS:
+    for out_prefix, confidence_key in aggregated_fields:
         total = confidence[confidence_key] + sum(
             other['translation'][translation_index]['confidence'][confidence_key]
             for other in filtered_submissions
@@ -325,9 +343,9 @@ def _add_original_test_correct_output_confidence(submission: dict, translation_i
         else:
             confidence[f'orginal_test_{test_cnt}_correct_output_score'] = 0
 
-def compute_confidence(similarities_path: str, generated_test_execution_results_path: str, exec_results_path: str, output_path: str, translation_index: int = 0, n_perturbations: int = 5, seed: int = conf.translation['seed'], use_repair: bool = False):
-    # with open(similarities_path, 'r') as s:
-    #     similarities = json.load(s)
+def compute_confidence(similarities_path: str, generated_test_execution_results_path: str, exec_results_path: str, output_path: str, translation_index: int = 0, n_perturbations: int = 5, seed: int = conf.translation['seed'], use_repair: bool = False, ignore_token_probability_metrics: bool = False):
+    with open(similarities_path, 'r') as s:
+        similarities = json.load(s)
     with open(generated_test_execution_results_path, 'r') as e:
         generated_test_execution_results = json.load(e)
     with open(exec_results_path, 'r') as e:
@@ -343,7 +361,7 @@ def compute_confidence(similarities_path: str, generated_test_execution_results_
             code_uid = submission['code_uid']
             filtered_submissions = [s for s in submissions if s['code_uid'] != code_uid][:n_perturbations]
 
-            # _add_similarity_based_confidence(similarities, submission, filtered_submissions, translation_index)
+            _add_similarity_based_confidence(similarities, submission, filtered_submissions, translation_index, ignore_token_probability_metrics)
 
             _add_original_test_execution_based_confidence(submission, filtered_submissions, translation_index, use_repair)
 
